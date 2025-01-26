@@ -1,21 +1,16 @@
-[tool.poetry]
-name = "djangoiot"
+[project]
+name = "iot-platform-2"
 version = "0.1.0"
-description = ""
-authors = ["Jan Ksenak"]
-license = "MIT"
+description = "Add your description here"
 readme = "README.md"
-
-[tool.poetry.dependencies]
-python = "^3.11"
-pymodbus = "^3.7.4"
-aiohttp = "^3.11.7"
-motor = "^3.6.0"
-python-dotenv = "^1.0.1"
-sqlalchemy = "^2.0.36"
-asyncpg = "^0.30.0"
-
-
-[build-system]
-requires = ["poetry-core"]
-build-backend = "poetry.core.masonry.api"
+requires-python = ">=3.11"
+dependencies = [
+    "apscheduler>=3.11.0",
+    "asyncpg>=0.30.0",
+    "fastapi[standard]>=0.115.6",
+    "motor>=3.6.1",
+    "paho-mqtt>=2.1.0",
+    "pymodbus>=3.8.3",
+    "python-dotenv>=1.0.1",
+    "sqlmodel>=0.0.22",
+]
