@@ -1,11 +1,15 @@
 import React from "react";
-
+import DeviceTable from "../components/deviceTable";
 
 export default function Home(){
     return (
-        <div>
-            <h1>Home</h1>
-        </div>
+        <>
+                
+                 <div className="mx-auto w-full p-20">
+                    
+                        <DeviceTable/>
+                     </div>
+             </>
             
         
     )
