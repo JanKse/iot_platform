@@ -14,8 +14,7 @@ async def lifespan(app: FastAPI):
     mongo_engine.close()
     for device in devices.modbus_devices.values():
         device.close()
-    for device in devices.mqqt_clients.values():
-        device.disconnect()
+    devices.mqqt_client.disconnect()
     print("shutdown")
     
 

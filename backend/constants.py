@@ -14,4 +14,4 @@ PG_PORT=os.getenv('POSTGRES_PORT')
 
 MQTT_BROKER = os.getenv('MQTT_BROKER')
 MQTT_PORT = os.getenv('MQTT_PORT')
-MQTT_TOPIC = os.getenv('MQTT_TOPIC')
+MQTT_TOPIC = "devices/10/#"
