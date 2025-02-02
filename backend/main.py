@@ -8,13 +8,13 @@ from .dependencies import mongo_engine
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    devices.scheduler.init_scheduler()
+    devices.device_manager.start_scheduler()
     yield
-    devices.scheduler.shutdown()
+    devices.device_manager.shutdown_scheduler()
     mongo_engine.close()
-    for device in devices.modbus_devices.values():
-        device.close()
-    devices.mqqt_client.disconnect()
+    # for device in devices.modbus_devices.values():
+    #     device.close()
+    # devices.mqqt_client.disconnect()
     print("shutdown")
     
 

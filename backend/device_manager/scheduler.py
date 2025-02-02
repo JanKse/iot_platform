@@ -54,8 +54,7 @@ class JobScheduler:
     
 
     def shutdown(self):
+        if not self.scheduler.running:
+            return
         self.scheduler.shutdown()
 
-
-
-scheduler = JobScheduler()

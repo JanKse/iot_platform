@@ -10,7 +10,7 @@ class Device(BaseModel):
     comm_prt: str
 
 class DeviceData(BaseModel):
-    id: int
+    id: str
     timestamp: datetime
     values: Dict[str, Any]
 

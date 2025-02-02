@@ -8,7 +8,7 @@ MQTT_BROKER = "192.168.137.128"
 MQTT_PORT = "1883"
 
 class MQQTSimulator:
-    def __init__(self,sim_id: int, broker='localhost', port=1883):
+    def __init__(self,sim_id: str, broker: str = 'localhost', port: int = 1883):
         self.client = mqtt.Client()
         self.device_id = sim_id  # Generování náhodného ID zařízení
         self.client.connect(broker, port)
@@ -50,5 +50,5 @@ class MQQTSimulator:
 
 
 if __name__ == '__main__':
-    simulator = MQQTSimulator(sim_id=10, broker=MQTT_BROKER, port=int(MQTT_PORT))
+    simulator = MQQTSimulator(sim_id='30e489c1-7c16-488a-a550-1c119c901162', broker=MQTT_BROKER, port=int(MQTT_PORT))
     simulator.simulate_and_publish()

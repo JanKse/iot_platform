@@ -3,12 +3,43 @@ from ..model.model import (Device, DeviceData)
 from motor.motor_asyncio import AsyncIOMotorClient
 
 
-async def get_divace_by_id(pool: Pool, dev_id: int) -> Record:
+async def get_divace_by_id(pool: Pool, dev_id: str) -> Record:
+    
+    query = """
+          SELECT public.devices.id,public.supported_protocols.name as protocol_type, public.devices.last_status, public.devices.status_changed, public.devices.description  FROM public.devices
+          LEFT JOIN public.supported_protocols ON public.supported_protocols.id = public.devices.protocol_type 
+          WHERE public.devices.id = $1 
+          """
+
     async with pool.acquire() as connection:
             async with connection.transaction():
-                r = await connection.fetchrow(f"SELECT * FROM public.devices WHERE id={str(dev_id)} AND comm_prt='modbus'")
+                r = await connection.fetchrow(query,dev_id)
                 return r
             
+async def get_device_protocol_settings(pool: Pool, dev_id: str, protocol_type: str) -> Record:
+     query_modbus = """
+          SELECT host, port, last_registers FROM public.modbus_settings
+          LEFT JOIN public.devices ON public.devices.id = public.modbus_settings.dev_id
+          WHERE public.modbus_settings.dev_id = $1
+          """
+     query_mqqt = """
+          SELECT broker, port, last_topics FROM public.mqtt_settings
+          LEFT JOIN public.devices ON public.devices.id = public.mqtt_settings.dev_id
+          WHERE public.mqtt_settings.dev_id = $1
+     """
+     query = """"""
+     if protocol_type == 'modbus':
+          query = query_modbus
+     elif protocol_type == 'mqtt':
+          query = query_mqqt
+     else:
+          return Record()
+
+     
+     async with pool.acquire() as connection:
+            async with connection.transaction():
+               r = await connection.fetchrow(query, dev_id)
+               return r
 
 async def create(pool: Pool, device: Device) -> int | None:
 
@@ -27,8 +58,6 @@ async def create(pool: Pool, device: Device) -> int | None:
                     device.port,
                     device.comm_prt)
      return dev_id
-
-     
 
 
 async def delete(pool: Pool, dev_id: int) -> bool | None:
