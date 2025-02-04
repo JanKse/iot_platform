@@ -1,5 +1,5 @@
 from asyncpg import Pool, Record
-from ..model.model import (Device, DeviceData)
+from ..model.model import (PGDeviceConfig, MongoDeviceData)
 from motor.motor_asyncio import AsyncIOMotorClient
 
 
@@ -41,7 +41,7 @@ async def get_device_protocol_settings(pool: Pool, dev_id: str, protocol_type: s
                r = await connection.fetchrow(query, dev_id)
                return r
 
-async def create(pool: Pool, device: Device) -> int | None:
+async def create(pool: Pool, device: PGDeviceConfig) -> int | None:
 
      query = """
         INSERT INTO devices (id, host, port, comm_prt)
@@ -60,7 +60,7 @@ async def create(pool: Pool, device: Device) -> int | None:
      return dev_id
 
 
-async def delete(pool: Pool, dev_id: int) -> bool | None:
+async def delete(pool: Pool, dev_id: str) -> bool | None:
      query = """
         DELETE FROM devices 
         WHERE id = $1 
@@ -74,6 +74,23 @@ async def delete(pool: Pool, dev_id: int) -> bool | None:
                return result is not None
 
 
+async def update_status(pool: Pool, dev_id: str, status: int):
+     query = """
+     UPDATE public.devices
+     SET 
+          last_status = $2,
+          status_changed = NOW()
+     WHERE id = $1;
+     """
+     async with pool.acquire() as connection:
+          async with connection.transaction():
+               id = await connection.fetchval(
+                    query,
+                    dev_id,
+                    status)
+                    
+     return id
+
 async def get_measurement(mongo_engine: AsyncIOMotorClient, dev_id: int, measurement: str, database_name: str = "devices_timedb", collection_name: str = "device_measurements"):
      try:
           db = mongo_engine[database_name]
@@ -86,19 +103,19 @@ async def get_measurement(mongo_engine: AsyncIOMotorClient, dev_id: int, measure
           return []
           
 
-async def write_data(device_data: DeviceData, mongo_engine: AsyncIOMotorClient, database_name: str = "devices_timedb", collection_name: str = "device_measurements") -> bool:
+async def write_data(device_data: MongoDeviceData, mongo_engine: AsyncIOMotorClient, database_name: str = "devices_timedb", collection_name: str = "device_measurements") -> bool:
      try:
           
           db = mongo_engine[database_name]
           collection = db[collection_name]
 
           document = {
-            "device_id": device_data.id,
+            "dev_id": device_data.id,
             "timestamp": device_data.timestamp,
             "metadata": {
-                "device_id": device_data.id
+                "dev_id": device_data.id
             },
-            **device_data.values  # rozbalenie hodnôt priamo do dokumentu
+            "measurements": device_data.values  # rozbalenie hodnôt priamo do dokumentu
         }
           result = await collection.insert_one(document)
           return result.acknowledged

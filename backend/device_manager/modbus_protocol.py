@@ -2,8 +2,11 @@ from .base_protocol import CommProtocol
 from pymodbus.client import AsyncModbusTcpClient
 from pymodbus.exceptions import ModbusException
 from typing import Dict, Any, Optional
-from ..model.model import (DeviceData)
+from ..model.model import (MongoDeviceData)
+from motor.motor_asyncio import AsyncIOMotorClient
 from datetime import datetime, timezone
+from ..crud.devices import write_data
+from pydantic import UUID4
 
 
 class ModbusProtocol(CommProtocol):
@@ -67,7 +70,7 @@ class ModbusProtocol(CommProtocol):
             print(f"Modbus chyba: {e}")
             return None
         
-    async def collect_and_save_data(self, dev_id: str):
+    async def collect_and_save_data(self, id: UUID4, mongo_engine: AsyncIOMotorClient):
         """Metóda pre zber dát z konkrétneho zariadenia - volaná z manažéra"""
         if not self.connected or not self.client:
             return None
@@ -83,12 +86,8 @@ class ModbusProtocol(CommProtocol):
             }
 
             if not rr.isError():
-                device_data = DeviceData(id=dev_id,timestamp=datetime.now(timezone.utc) ,values=values)
-                print(device_data)
-            
-        
-            
-            # await write_data(device_data=device_data, mongo_engine=mongo_engine)
+                device_data = MongoDeviceData(id=str(id),timestamp=datetime.now(timezone.utc) ,values=values)
+                await write_data(device_data=device_data, mongo_engine=mongo_engine)
         
         except Exception as e:
             print(f"Modbus chyba: {e}")

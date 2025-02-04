@@ -1,4 +1,4 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
 from fastapi.responses import JSONResponse
 from fastapi.encoders import jsonable_encoder
 from ..dependencies import PGPool, mongo_engine
@@ -7,10 +7,12 @@ from ..crud.devices import (
      create,
      delete,
      get_measurement,
-     get_device_protocol_settings
+     get_device_protocol_settings,
+     update_status
      )
-
-from..device_manager.device_manager import DeviceManager, DeviceConfig
+from ..model.model import PGDeviceConfig
+from..device_manager.device_manager import DeviceManager
+from pydantic import UUID4
 
 
 
@@ -40,56 +42,54 @@ def get_status():
 
 
 @router.post("/device/{dev_id}/connect")
-async def connect_device(pool: PGPool, dev_id: str):
+async def connect_device(pool: PGPool, dev_id: UUID4) -> PGDeviceConfig:
 
     """
     mqqt "30e489c1-7c16-488a-a550-1c119c901162"
     modbus ""6413fcca-98f5-47cc-a98c-64aea3d17922""
     modbus "e859b43f-0a06-49ad-aada-8a9563bac99c"
     """
-    r = await get_divace_by_id(pool, dev_id)
+    r = await get_divace_by_id(pool, str(dev_id))
     
     if r is None:
-         return {"msg": "Device not found"}
+         raise HTTPException(status_code=404, detail="Device not found")
     
     connection_params = dict(await get_device_protocol_settings(pool, r["id"], r["protocol_type"]))
     if connection_params.get("host", None) is not None:
         connection_params["host"] = str(connection_params["host"])
 
-    device = DeviceConfig(
-        dev_id=str(r["id"]),
-        description=r["description"],
+    device = PGDeviceConfig(
+        id=r["id"],
+        description=str(r["description"]),
         protocol_type=r["protocol_type"],
-        connection_params=connection_params
+        connection_params=connection_params,
+        status = r["last_status"]
     )
     
 
     device_manager.add_device(device)
-    r = await device_manager.connect_device(dev_id)
+    r = await device_manager.connect_device(pool, device.id)
 
-    if not r:
-        return None
+    if device is None:
+        raise HTTPException(status_code=404, detail="Somethings went wrong during connection")
     
     
-    return {
-        "dev_id": device.dev_id,
-        "description": device.description,
-        "protocol_type": device.protocol_type,
-        "connection_params": connection_params
-    }
+    return device
     
     
     
 @router.post("/device/{dev_id}/disconnect")
-async def disconnect_device(dev_id:str):
-    await device_manager.disconnect_device(dev_id=dev_id)
+async def disconnect_device(pool: PGPool, dev_id: UUID4) -> PGDeviceConfig:
+    device = await device_manager.disconnect_device(pool, id=dev_id)
+    if device is None:
+        raise HTTPException(status_code=404, detail="Active device not found")
+    return device
            
 
-# @router.post("/device")
-# async def create_device(pool: PGPool, device: Device):
-#      dev_id = await create(pool=pool, device=device)
-#      return {"dev_id": dev_id}
-
+@router.post("/device")
+async def create_device(pool: PGPool, device: PGDeviceConfig):
+     dev_id = await create(pool=pool, device=device)
+     return {"dev_id": dev_id}
 
 
 
@@ -101,3 +101,6 @@ async def delete_device(pool: PGPool, dev_id: int):
     
     return {"dev_id": dev_id}
 
+@router.put("/status/{dev_id}/{status}")
+async def update_dev_status(pool: PGPool, dev_id: str, status: int):
+    return await update_status(pool, dev_id, status)

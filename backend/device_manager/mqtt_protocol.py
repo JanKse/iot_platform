@@ -2,15 +2,18 @@ from .base_protocol import CommProtocol
 import paho.mqtt.client as mqtt
 from typing import Dict, Any
 import asyncio
-from ..model.model import (DeviceData)
+from ..model.model import (MongoDeviceData)
+from motor.motor_asyncio import AsyncIOMotorClient
 from datetime import datetime, timezone
+from ..crud.devices import write_data
+from pydantic import UUID4
 
 
 class MQTTProtocol(CommProtocol):
     def __init__(self):
         self.client = mqtt.Client()
         self.connected = False
-        self._device_data: Dict[str, float] = {}
+        self._device_data: Dict[UUID4, float] = {}
         self.client.on_connect = self._on_connect
         self.client.on_message = self._on_message
         self.client.on_disconnect = self._on_disconnect
@@ -83,13 +86,13 @@ class MQTTProtocol(CommProtocol):
     async def recieve_data(self):
         raise NotImplementedError
 
-    async def collect_and_save_data(self, dev_id: str):
+    async def collect_and_save_data(self, id: UUID4, mongo_engine: AsyncIOMotorClient):
         """Metóda pre zber dát z konkrétneho zariadenia - volaná z manažéra"""
         if not self.connected or not self.client:
             return None
         
         try:
-            device_data = DeviceData(id=dev_id,timestamp=datetime.now(timezone.utc) ,values=self._device_data)
-            print(device_data)
+            device_data = MongoDeviceData(id=str(id),timestamp=datetime.now(timezone.utc) ,values=self._device_data)
+            await write_data(device_data=device_data, mongo_engine=mongo_engine)
         except Exception as e:
             print(f"Mqtt error: {e}" )

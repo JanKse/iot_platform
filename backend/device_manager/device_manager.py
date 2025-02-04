@@ -1,26 +1,15 @@
 
 
 from typing import Dict, Any
-from enum import Enum, auto
-from dataclasses import dataclass
-# from motor.motor_asyncio import AsyncIOMotorClient
+from ..dependencies import mongo_engine
 from .modbus_protocol import ModbusProtocol
 from .mqtt_protocol import MQTTProtocol
 from .scheduler import JobScheduler
+from ..model.model import (DeviceStatus, PGDeviceConfig)
+from pydantic import UUID4
+from ..crud.devices import (update_status)
+from asyncpg import Pool
 
-
-class DeviceStatus(Enum):
-    OFFLINE = auto()
-    ONLINE = auto()
-    ERROR = auto()
-    CONNECTING = auto()
-
-@dataclass
-class DeviceConfig:
-    dev_id: str
-    protocol_type: str
-    connection_params: Dict[str, Any]
-    description: str = ""
 
 
 class DeviceManager:
@@ -29,7 +18,7 @@ class DeviceManager:
             "mqtt": MQTTProtocol,
             "modbus": ModbusProtocol
         }
-        self._devices: Dict[str, Any] = {}
+        self._devices: Dict[UUID4, Any] = {}
         self._scheduler = JobScheduler()
 
     def start_scheduler(self):
@@ -38,79 +27,90 @@ class DeviceManager:
     def shutdown_scheduler(self):
         self._scheduler.shutdown()
 
-    def add_device(self, dev_config:DeviceConfig) -> bool:
-        if dev_config.dev_id in self._devices:
+    def add_device(self, dev_config: PGDeviceConfig) -> bool:
+        
+        if dev_config.id in self._devices:
             return False
         
+        
+
         if dev_config.protocol_type not in self._protocols:
             return False
+        
+      
         
 
         protocol_class = self._protocols[dev_config.protocol_type]
         protocol = protocol_class()
         
-        self._devices[dev_config.dev_id] = {
+        self._devices[dev_config.id] = {
             "config": dev_config,
             "protocol": protocol,
-            "status": DeviceStatus.OFFLINE
         }
+        
         return True
     
-    def get_devices(self) -> Dict[str, Any]:
+    def get_devices(self) -> Dict[UUID4, Any]:
         return {outer_k: {inner_k: inner_v 
            for inner_k, inner_v in outer_v.items() if inner_k != 'protocol'} 
             for outer_k, outer_v in self._devices.items()}
         
     
-    async def connect_device(self, dev_id:str) -> bool:
-        if dev_id not in self._devices:
+    async def connect_device(self, pool: Pool, id:UUID4) -> bool:
+
+        if id not in self._devices:
             return False
         
-        device = self._devices[dev_id]
-        device["status"] = DeviceStatus.CONNECTING
-
+        device = self._devices[id]
+        device["config"].status = DeviceStatus.CONNECTING
+        await update_status(pool=pool, dev_id=str(id), status=DeviceStatus.CONNECTING.value)
+        
         try:
             result = await device["protocol"].connect(device["config"].connection_params)
             if not result:
-                device["status"] = DeviceStatus.ERROR
+                device["config"].status = DeviceStatus.ERROR
+                await update_status(pool=pool, dev_id=str(id), status=DeviceStatus.ERROR.value)
                 return False
             
             
-            self._setup_save_job(dev_id,5)
+            self._setup_save_job(id,5)
             
-            device["status"] = DeviceStatus.ONLINE
+            device["config"].status = DeviceStatus.ONLINE
+            await update_status(pool=pool, dev_id=str(id), status=DeviceStatus.ONLINE.value)
             return True
         except Exception as e:
-            print(f"Chyba pri pripájaní zariadenia {dev_id}: {e}")
-            device["status"] = DeviceStatus.ERROR
+            print(f"Chyba pri pripájaní zariadenia {id}: {e}")
+            device["config"].status = DeviceStatus.ERROR
+            await update_status(pool=pool, dev_id=str(id), status=DeviceStatus.ERROR.value)
             return False
         
-    async def disconnect_device(self, dev_id:str) -> bool:
-        if dev_id not in self._devices:
-            return False
+    async def disconnect_device(self,pool: Pool, id:UUID4) -> None | PGDeviceConfig:
+        if id not in self._devices:
+            return None
         
-        device = self._devices[dev_id]
+        device = self._devices[id]
         await device["protocol"].disconnect()
-        device["status"] = DeviceStatus.OFFLINE
-        self._delete_save_job(dev_id)
-        return True
+        device["config"].status = DeviceStatus.OFFLINE
+        await update_status(pool=pool, dev_id=str(id), status=DeviceStatus.OFFLINE.value)
+        self._delete_save_job(id)
+        return device["config"]
     
-    def _setup_save_job(self, dev_id: str, interval_seconds: int= 60):
-        if dev_id not in self._devices:
+    def _setup_save_job(self, id: UUID4, interval_seconds: int= 60):
+        if id not in self._devices:
             return False
         
-        device = self._devices[dev_id]
+        device = self._devices[id]
 
         self._scheduler.add_job(device["protocol"].collect_and_save_data,
                                 'interval',
                                 seconds=interval_seconds,
-                                id=f'data_collector_{dev_id}',
-                                args=[dev_id])
+                                id=f'data_collector_{id}',
+                                args=[id, mongo_engine])
         
         return True
         
 
-    def _delete_save_job(self, dev_id: str):
-        if dev_id not in self._devices:
+    def _delete_save_job(self, id: UUID4):
+        if id not in self._devices:
             return False 
-        self._scheduler.remove_job(f'data_collector_{dev_id}')
+        self._scheduler.remove_job(f'data_collector_{id}')

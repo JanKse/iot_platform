@@ -1,22 +1,36 @@
 from pydantic import BaseModel
-from pydantic.networks import IPvAnyAddress 
+from pydantic import UUID4
 from datetime import datetime
-from typing import Dict, Any
+from typing import Any
+from enum import Enum
 
-class Device(BaseModel):
-    id: int
-    host: IPvAnyAddress 
-    port: int
-    comm_prt: str
 
-class DeviceData(BaseModel):
+
+
+class DeviceStatus(Enum):
+    OFFLINE = 0
+    ONLINE = 1
+    ERROR = 2
+    CONNECTING = 3
+
+class PGDeviceBase(BaseModel):
+    id: UUID4
+    protocol_type: str 
+    description: str
+    status: DeviceStatus
+
+class PGDeviceConfig(PGDeviceBase):
+    connection_params: dict[str, Any]
+
+class MongoDeviceBase(BaseModel):
     id: str
+
+class MongoDeviceData(MongoDeviceBase):
     timestamp: datetime
-    values: Dict[str, Any]
+    values: dict[str, Any]
 
 
-class ResponseDeviceData(BaseModel):
-    device_id: int
+class MongoResponseDeviceData(MongoDeviceBase):
     timestamp: datetime
     pressure: int
     humidity: int

@@ -21,7 +21,6 @@ async def postgres_pool():
 
 
 mongo_engine: AsyncIOMotorClient = AsyncIOMotorClient(MONGO_CON_STRING)
-
 PGPool = Annotated[Pool, Depends(postgres_pool)]
 
 

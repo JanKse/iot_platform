@@ -1,8 +1,6 @@
 from fastapi import FastAPI
 from contextlib import asynccontextmanager
 from .routers import devices
-
-
 from .dependencies import mongo_engine
 
 
