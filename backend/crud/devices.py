@@ -3,7 +3,7 @@ from ..model.model import (PGDeviceConfig, MongoDeviceData)
 from motor.motor_asyncio import AsyncIOMotorClient
 
 
-async def get_divace_by_id(pool: Pool, dev_id: str) -> Record:
+async def get_divace_by_id(pool: Pool, dev_id: str) -> None | PGDeviceConfig:
     
     query = """
           SELECT public.devices.id,public.supported_protocols.name as protocol_type, public.devices.last_status, public.devices.status_changed, public.devices.description  FROM public.devices
@@ -13,8 +13,20 @@ async def get_divace_by_id(pool: Pool, dev_id: str) -> Record:
 
     async with pool.acquire() as connection:
             async with connection.transaction():
-                r = await connection.fetchrow(query,dev_id)
-                return r
+               r = await connection.fetchrow(query,dev_id)
+
+               connection_params = dict(await get_device_protocol_settings(pool, r["id"], r["protocol_type"]))
+               if connection_params.get("host", None) is not None:
+                    connection_params["host"] = str(connection_params["host"])
+
+               device = PGDeviceConfig(
+                    id=r["id"],
+                    description=str(r["description"]),
+                    protocol_type=r["protocol_type"],
+                    connection_params=connection_params,
+                    status = r["last_status"]
+               )
+               return device
             
 async def get_device_protocol_settings(pool: Pool, dev_id: str, protocol_type: str) -> Record:
      query_modbus = """

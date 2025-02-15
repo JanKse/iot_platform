@@ -37,9 +37,7 @@ class DeviceManager:
         if dev_config.protocol_type not in self._protocols:
             return False
         
-      
-        
-
+    
         protocol_class = self._protocols[dev_config.protocol_type]
         protocol = protocol_class()
         
@@ -50,10 +48,8 @@ class DeviceManager:
         
         return True
     
-    def get_devices(self) -> Dict[UUID4, Any]:
-        return {outer_k: {inner_k: inner_v 
-           for inner_k, inner_v in outer_v.items() if inner_k != 'protocol'} 
-            for outer_k, outer_v in self._devices.items()}
+    def get_devices(self) -> dict[UUID4,PGDeviceConfig]:
+        return {id:dev["config"] for id, dev in self._devices.items()}
         
     
     async def connect_device(self, pool: Pool, id:UUID4) -> bool:
@@ -88,29 +84,35 @@ class DeviceManager:
         if id not in self._devices:
             return None
         
+        # update status
         device = self._devices[id]
         await device["protocol"].disconnect()
         device["config"].status = DeviceStatus.OFFLINE
         await update_status(pool=pool, dev_id=str(id), status=DeviceStatus.OFFLINE.value)
+        # delete save and collect job
         self._delete_save_job(id)
+        # remove divace from active device list
+        self._devices.pop(id)
         return device["config"]
     
-    def _setup_save_job(self, id: UUID4, interval_seconds: int= 60):
+    def _setup_save_job(self, id: UUID4, interval_seconds: int= 60) -> bool:
         if id not in self._devices:
             return False
-        
+       
+
         device = self._devices[id]
 
         self._scheduler.add_job(device["protocol"].collect_and_save_data,
-                                'interval',
-                                seconds=interval_seconds,
-                                id=f'data_collector_{id}',
-                                args=[id, mongo_engine])
-        
+                                    'interval',
+                                    seconds=interval_seconds,
+                                    id=f'data_collector_{id}',
+                                    args=[id, mongo_engine, self._scheduler])
+    
         return True
         
 
-    def _delete_save_job(self, id: UUID4):
+    def _delete_save_job(self, id: UUID4) -> bool:
         if id not in self._devices:
-            return False 
+            return False
         self._scheduler.remove_job(f'data_collector_{id}')
+        return True

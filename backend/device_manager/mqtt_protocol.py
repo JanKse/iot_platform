@@ -7,6 +7,7 @@ from motor.motor_asyncio import AsyncIOMotorClient
 from datetime import datetime, timezone
 from ..crud.devices import write_data
 from pydantic import UUID4
+from .scheduler import JobScheduler
 
 
 class MQTTProtocol(CommProtocol):
@@ -86,7 +87,7 @@ class MQTTProtocol(CommProtocol):
     async def recieve_data(self):
         raise NotImplementedError
 
-    async def collect_and_save_data(self, id: UUID4, mongo_engine: AsyncIOMotorClient):
+    async def collect_and_save_data(self, id: UUID4, mongo_engine: AsyncIOMotorClient, scheduler: JobScheduler):
         """Metóda pre zber dát z konkrétneho zariadenia - volaná z manažéra"""
         if not self.connected or not self.client:
             return None
@@ -95,4 +96,5 @@ class MQTTProtocol(CommProtocol):
             device_data = MongoDeviceData(id=str(id),timestamp=datetime.now(timezone.utc) ,values=self._device_data)
             await write_data(device_data=device_data, mongo_engine=mongo_engine)
         except Exception as e:
+            scheduler.remove_job(f'data_collector_{id}')
             print(f"Mqtt error: {e}" )

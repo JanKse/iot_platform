@@ -7,6 +7,8 @@ from motor.motor_asyncio import AsyncIOMotorClient
 from datetime import datetime, timezone
 from ..crud.devices import write_data
 from pydantic import UUID4
+from .scheduler import JobScheduler
+from fastapi import HTTPException
 
 
 class ModbusProtocol(CommProtocol):
@@ -70,7 +72,7 @@ class ModbusProtocol(CommProtocol):
             print(f"Modbus chyba: {e}")
             return None
         
-    async def collect_and_save_data(self, id: UUID4, mongo_engine: AsyncIOMotorClient):
+    async def collect_and_save_data(self, id: UUID4, mongo_engine: AsyncIOMotorClient, scheduler: JobScheduler):
         """Metóda pre zber dát z konkrétneho zariadenia - volaná z manažéra"""
         if not self.connected or not self.client:
             return None
@@ -90,5 +92,6 @@ class ModbusProtocol(CommProtocol):
                 await write_data(device_data=device_data, mongo_engine=mongo_engine)
         
         except Exception as e:
+            scheduler.remove_job(f'data_collector_{id}')
             print(f"Modbus chyba: {e}")
             
