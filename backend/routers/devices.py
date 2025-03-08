@@ -4,6 +4,8 @@ from fastapi.encoders import jsonable_encoder
 from ..dependencies import PGPool, mongo_engine
 from ..crud.devices import (
      get_divace_by_id,
+     get_all_devices,
+     get_device_data,
      create,
      delete,
      get_measurement,
@@ -20,14 +22,14 @@ from pydantic import UUID4
 router = APIRouter()
 device_manager = DeviceManager()
 
-# @router.get("/device/{dev_id}")
-# async def device_info_by_id(pool: PGPool, dev_id: str):
-#     r = await get_divace_by_id(pool, dev_id)
-
-#     if r is None:
-#         return {"msg": "Device not found"}
-
-#     return r
+@router.get("/device/{dev_id}")
+async def device_info_by_id(pool: PGPool, dev_id: str):
+    device_data = await get_device_data(pool,mongo_engine ,str(dev_id))
+    
+    if device_data is None:
+         raise HTTPException(status_code=404, detail="Device not found")
+    
+    return device_data
             
 
 # @router.post("/device")
@@ -36,6 +38,12 @@ device_manager = DeviceManager()
 #      if dev_id is None:
 #          raise HTTPException(status_code=400, detail="Device not created")
 #      return device
+
+
+@router.get("/devices")
+async def get_registrated_devices(pool: PGPool) -> list[PGDeviceConfig]:
+    return await get_all_devices(pool=pool)
+    
 
 @router.put("/device/{dev_id}")
 async def update_device(pool: PGPool, dev_id: UUID4, device: PGDeviceConfig):
