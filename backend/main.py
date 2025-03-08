@@ -2,7 +2,7 @@ from fastapi import FastAPI
 from contextlib import asynccontextmanager
 from .routers import devices
 from .dependencies import mongo_engine
-from fastapi.middleware.cors import CORSMiddleware
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -10,26 +10,15 @@ async def lifespan(app: FastAPI):
     yield
     devices.device_manager.shutdown_scheduler()
     mongo_engine.close()
+    # for device in devices.modbus_devices.values():
+    #     device.close()
+    # devices.mqqt_client.disconnect()
     print("shutdown")
     
 
 
 
 app = FastAPI(lifespan=lifespan)
-
-
-origins = [
-    "http://127.0.0.1:8000",
-    "http://localhost:5173",
-]
-
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=origins,
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
 
 
 

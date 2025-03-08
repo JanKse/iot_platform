@@ -1,17 +1,8 @@
- interface Device {
+interface Device {
     id: string,
     description: string,
-    status: DeviceStatus,
-    protocol_type: string,
-    
+    status: string,
+    protocol: string
 }
-
-
-export const enum DeviceStatus {
-    OFFLINE = 0,
-    ONLINE = 1,
-    ERROR = 2,
-    CONNECTING = 3,
-  }
 
 export type {Device}

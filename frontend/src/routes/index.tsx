@@ -1,19 +1,12 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { Microchip } from "lucide-react"
-import DeviceTable from '../components/devicetable'
-
-
-
-
+import DeviceTalbe from '../components/devicetable'
 
 export const Route = createFileRoute('/')({
   component: Index,
 })
 
 function Index() {
-
-
-
   return (
     <div className="space-y-4">
       <div className="bg-white dark:bg-[#0F0F12] rounded-xl p-6 flex flex-col border border-gray-200 dark:border-[#1F1F23]">
@@ -22,10 +15,7 @@ function Index() {
           Devices
           <Microchip className="w-3.5 h-3.5 text-zinc-900 dark:text-zinc-50"/>
         </h2>
-       
-          <DeviceTable></DeviceTable>
-       
-        
+        <DeviceTalbe></DeviceTalbe>
       </div>
     </div>
   )
