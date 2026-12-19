@@ -82,19 +82,6 @@ The API runs at `http://127.0.0.1:8000`, with interactive documentation at `/doc
 
 ### Frontend
 
-The helper file `frontend/src/lib/utils.ts` is missing from the repository, because the `lib/` rule in `.gitignore` excludes it. Create it first:
-
-```ts
-import { clsx, type ClassValue } from "clsx"
-import { twMerge } from "tailwind-merge"
-
-export function cn(...inputs: ClassValue[]) {
-  return twMerge(clsx(inputs))
-}
-```
-
-Then:
-
 ```sh
 cd frontend
 npm ci
